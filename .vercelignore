@@ -1,0 +1,11 @@
+src
+tests
+data
+out
+*.py
+*.pyc
+__pycache__
+.pytest_cache
+README.md
+.gitignore
+viz/cascade.template.html

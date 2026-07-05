@@ -1,47 +1,37 @@
 <title>Flight Delay Cascade Simulator</title>
 <style>
+  /* ===== hadimoumeni.com design system — dark, monochrome, JetBrains Mono.
+     Colour is reserved strictly for the delay-severity data (map + histogram +
+     cancellations); all chrome is white-at-opacity on near-black. ===== */
   :root{
-    --page:#eaeef3; --surface:#ffffff; --surface-2:#f4f7fa; --ink:#0d1520;
-    --ink-2:#48566a; --muted:#8792a2; --hair:#e0e6ee; --hair-2:#eef2f7;
-    --accent:#0c7f9c; --accent-ink:#0a6a83;
-    /* severity ramp tuned for LIGHT chart surfaces */
-    --sev-0:#6f89b0; --sev-1:#c98a00; --sev-2:#d9611f; --sev-3:#cc2f26; --sev-x:#a81fb8;
-    --mono:ui-monospace,"SF Mono",SFMono-Regular,"Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
-    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
-  }
-  @media (prefers-color-scheme:dark){
-    :root{
-      --page:#080b10; --surface:#12171f; --surface-2:#0d121a; --ink:#eef2f7;
-      --ink-2:#aab5c4; --muted:#67727f; --hair:#1d2531; --hair-2:#161c26;
-      --accent:#2fd0ec; --accent-ink:#7fe3f5;
-      --sev-0:#6f89b0; --sev-1:#f5c451; --sev-2:#f2833b; --sev-3:#ef4a41; --sev-x:#d63be0;
-    }
-  }
-  :root[data-theme="light"]{
-    --page:#eaeef3; --surface:#ffffff; --surface-2:#f4f7fa; --ink:#0d1520;
-    --ink-2:#48566a; --muted:#8792a2; --hair:#e0e6ee; --hair-2:#eef2f7;
-    --accent:#0c7f9c; --accent-ink:#0a6a83;
-    --sev-0:#6f89b0; --sev-1:#c98a00; --sev-2:#d9611f; --sev-3:#cc2f26; --sev-x:#a81fb8;
-  }
-  :root[data-theme="dark"]{
-    --page:#080b10; --surface:#12171f; --surface-2:#0d121a; --ink:#eef2f7;
-    --ink-2:#aab5c4; --muted:#67727f; --hair:#1d2531; --hair-2:#161c26;
-    --accent:#2fd0ec; --accent-ink:#7fe3f5;
+    --page:#0a0a0a; --surface:rgba(255,255,255,0.022); --surface-2:rgba(255,255,255,0.05);
+    --ink:rgba(255,255,255,0.92); --ink-2:rgba(255,255,255,0.5);
+    --muted:rgba(255,255,255,0.3); --hair:rgba(255,255,255,0.08); --hair-2:rgba(255,255,255,0.05);
+    --accent:rgba(255,255,255,0.75); --accent-ink:rgba(255,255,255,0.55);
+    /* delay-severity ramp (the only real colour on the page) */
     --sev-0:#6f89b0; --sev-1:#f5c451; --sev-2:#f2833b; --sev-3:#ef4a41; --sev-x:#d63be0;
+    --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    --sans:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
   }
 
   *{box-sizing:border-box}
   body{margin:0;background:var(--page);color:var(--ink);font-family:var(--sans);
     line-height:1.55;-webkit-font-smoothing:antialiased;}
-  .wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,4vw,44px) clamp(16px,3vw,32px) 80px;}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 clamp(16px,3vw,32px) 90px;}
+  .nav{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:20px 0 24px;
+    font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);
+    border-bottom:1px solid var(--hair);margin-bottom:40px;}
+  .nav a{color:var(--muted);text-decoration:none;transition:color .3s ease;}
+  .nav a:hover{color:var(--ink);}
+  .nav .crumb b{color:var(--ink-2);font-weight:500;}
 
   /* ---- header ---- */
   .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;
     color:var(--accent-ink);margin:0 0 10px;display:flex;gap:10px;align-items:center;}
   .eyebrow::before{content:"";width:26px;height:1px;background:var(--accent);display:inline-block;}
-  h1{font-size:clamp(30px,5vw,50px);line-height:1.02;margin:0 0 14px;font-weight:680;
-    letter-spacing:-.02em;text-wrap:balance;max-width:16ch;}
-  .lede{font-size:clamp(15px,1.6vw,18px);color:var(--ink-2);max-width:64ch;margin:0 0 18px;}
+  h1{font-size:clamp(28px,4.4vw,44px);line-height:1.08;margin:0 0 16px;font-weight:500;
+    letter-spacing:-.01em;text-wrap:balance;max-width:18ch;color:var(--ink);}
+  .lede{font-size:14px;font-weight:300;color:var(--ink-2);max-width:66ch;margin:0 0 20px;line-height:1.7;}
   .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px;}
   .chip{font-family:var(--mono);font-size:11.5px;letter-spacing:.03em;color:var(--ink-2);
     background:var(--surface-2);border:1px solid var(--hair);border-radius:999px;padding:5px 11px;}
@@ -53,13 +43,12 @@
     background:var(--surface);border:1px solid var(--hair);border-radius:8px;padding:8px 13px;
     color:var(--ink-2);transition:border-color .15s,color .15s,background .15s;}
   .scn:hover{border-color:var(--accent);color:var(--ink);}
-  .scn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#04222a;font-weight:600;}
+  .scn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#0a0a0a;font-weight:500;}
   .scn.sev[aria-pressed="true"]{background:var(--sev-3);border-color:var(--sev-3);color:#fff;}
 
   /* ---- radar map (committed dark instrument) ---- */
-  .radar{position:relative;border-radius:14px;overflow:hidden;border:1px solid #1b2634;
-    background:radial-gradient(120% 130% at 50% 22%,#0f1a28 0%,#0a111b 55%,#060a10 100%);
-    box-shadow:0 20px 50px -28px rgba(0,0,0,.7);}
+  .radar{position:relative;border-radius:8px;overflow:hidden;border:1px solid var(--hair);
+    background:radial-gradient(120% 130% at 50% 20%,#111318 0%,#0c0d10 55%,#080808 100%);}
   #map{display:block;width:100%;height:min(58vh,560px);}
   .scndesc{position:absolute;left:16px;top:14px;max-width:min(52%,440px);pointer-events:none;}
   .scndesc .lab{font-family:var(--mono);font-size:12px;letter-spacing:.02em;color:#eaf1f8;font-weight:600;}
@@ -75,9 +64,9 @@
 
   /* ---- transport bar ---- */
   .transport{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:14px 0 4px;
-    background:var(--surface);border:1px solid var(--hair);border-radius:12px;padding:12px 16px;}
+    background:var(--surface);border:1px solid var(--hair);border-radius:8px;padding:12px 16px;}
   .play{width:42px;height:42px;flex:0 0 auto;border-radius:50%;border:1px solid var(--accent);
-    background:var(--accent);color:#04222a;cursor:pointer;display:grid;place-items:center;font-size:15px;}
+    background:var(--accent);color:#0a0a0a;cursor:pointer;display:grid;place-items:center;font-size:15px;}
   .play:hover{filter:brightness(1.06);}
   .scrubwrap{flex:1 1 320px;display:flex;align-items:center;gap:10px;min-width:220px;}
   input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;height:4px;}
@@ -88,7 +77,7 @@
 
   /* ---- live counters ---- */
   .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0 4px;}
-  .tile{background:var(--surface);border:1px solid var(--hair);border-radius:12px;padding:13px 15px;}
+  .tile{background:var(--surface);border:1px solid var(--hair);border-radius:8px;padding:13px 15px;}
   .tile .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);}
   .tile .v{font-family:var(--mono);font-size:27px;font-weight:600;font-variant-numeric:tabular-nums;
     margin-top:5px;letter-spacing:.01em;}
@@ -96,10 +85,11 @@
 
   /* ---- panels ---- */
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:30px;}
-  .panel{background:var(--surface);border:1px solid var(--hair);border-radius:14px;padding:20px 22px;}
+  .panel{background:var(--surface);border:1px solid var(--hair);border-radius:8px;padding:22px 24px;}
   .panel.full{grid-column:1/-1;}
-  .panel h2{font-size:16px;margin:0 0 3px;font-weight:640;letter-spacing:-.01em;}
-  .panel .note{font-size:12.5px;color:var(--ink-2);margin:0 0 16px;max-width:70ch;}
+  .panel h2{font-size:13px;margin:0 0 6px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;color:var(--ink);}
+  .panel .note{font-size:12px;font-weight:300;color:var(--ink-2);margin:0 0 18px;max-width:72ch;line-height:1.65;}
+  .panel h2 span{text-transform:none;letter-spacing:0;}
 
   .bars{display:flex;flex-direction:column;gap:7px;}
   .bar{display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:10px;
@@ -131,11 +121,11 @@
 
   /* ---- model explainer ---- */
   .model{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:14px;}
-  .mcard{background:var(--surface-2);border:1px solid var(--hair);border-radius:11px;padding:16px 17px;}
-  .mcard .h{font-family:var(--mono);font-size:12px;letter-spacing:.03em;color:var(--accent-ink);
-    font-weight:600;margin-bottom:7px;display:flex;gap:8px;align-items:baseline;}
-  .mcard .h b{color:var(--muted);font-size:11px;}
-  .mcard p{font-size:13px;color:var(--ink-2);margin:0;line-height:1.5;}
+  .mcard{background:rgba(255,255,255,0.015);border:1px solid var(--hair);border-radius:8px;padding:16px 17px;}
+  .mcard .h{font-family:var(--mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--ink);
+    font-weight:500;margin-bottom:9px;display:flex;gap:8px;align-items:baseline;}
+  .mcard .h b{color:var(--muted);font-size:10px;font-weight:400;text-transform:none;letter-spacing:.02em;}
+  .mcard p{font-size:12px;font-weight:300;color:var(--ink-2);margin:0;line-height:1.6;}
   .prov{font-size:12.5px;color:var(--ink-2);margin-top:18px;line-height:1.6;border-top:1px solid var(--hair);padding-top:16px;}
   .prov b{color:var(--ink);}
   footer{margin-top:34px;font-family:var(--mono);font-size:11.5px;color:var(--muted);
@@ -153,6 +143,10 @@
 </style>
 
 <div class="wrap">
+  <nav class="nav">
+    <a href="https://hadimoumeni.com">Hadi Moumeni</a>
+    <span class="crumb"><a href="https://hadimoumeni.com/playground">playground</a> / <b>aircascade</b></span>
+  </nav>
   <header>
     <p class="eyebrow">System-dynamics model · pure-Python propagation engine</p>
     <h1>Flight Delay Cascade Simulator</h1>
