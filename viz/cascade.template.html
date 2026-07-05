@@ -1,0 +1,565 @@
+<title>Flight Delay Cascade Simulator</title>
+<style>
+  :root{
+    --page:#eaeef3; --surface:#ffffff; --surface-2:#f4f7fa; --ink:#0d1520;
+    --ink-2:#48566a; --muted:#8792a2; --hair:#e0e6ee; --hair-2:#eef2f7;
+    --accent:#0c7f9c; --accent-ink:#0a6a83;
+    /* severity ramp tuned for LIGHT chart surfaces */
+    --sev-0:#6f89b0; --sev-1:#c98a00; --sev-2:#d9611f; --sev-3:#cc2f26; --sev-x:#a81fb8;
+    --mono:ui-monospace,"SF Mono",SFMono-Regular,"Cascadia Mono","Roboto Mono",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --page:#080b10; --surface:#12171f; --surface-2:#0d121a; --ink:#eef2f7;
+      --ink-2:#aab5c4; --muted:#67727f; --hair:#1d2531; --hair-2:#161c26;
+      --accent:#2fd0ec; --accent-ink:#7fe3f5;
+      --sev-0:#6f89b0; --sev-1:#f5c451; --sev-2:#f2833b; --sev-3:#ef4a41; --sev-x:#d63be0;
+    }
+  }
+  :root[data-theme="light"]{
+    --page:#eaeef3; --surface:#ffffff; --surface-2:#f4f7fa; --ink:#0d1520;
+    --ink-2:#48566a; --muted:#8792a2; --hair:#e0e6ee; --hair-2:#eef2f7;
+    --accent:#0c7f9c; --accent-ink:#0a6a83;
+    --sev-0:#6f89b0; --sev-1:#c98a00; --sev-2:#d9611f; --sev-3:#cc2f26; --sev-x:#a81fb8;
+  }
+  :root[data-theme="dark"]{
+    --page:#080b10; --surface:#12171f; --surface-2:#0d121a; --ink:#eef2f7;
+    --ink-2:#aab5c4; --muted:#67727f; --hair:#1d2531; --hair-2:#161c26;
+    --accent:#2fd0ec; --accent-ink:#7fe3f5;
+    --sev-0:#6f89b0; --sev-1:#f5c451; --sev-2:#f2833b; --sev-3:#ef4a41; --sev-x:#d63be0;
+  }
+
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--page);color:var(--ink);font-family:var(--sans);
+    line-height:1.55;-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1180px;margin:0 auto;padding:clamp(20px,4vw,44px) clamp(16px,3vw,32px) 80px;}
+
+  /* ---- header ---- */
+  .eyebrow{font-family:var(--mono);font-size:12px;letter-spacing:.22em;text-transform:uppercase;
+    color:var(--accent-ink);margin:0 0 10px;display:flex;gap:10px;align-items:center;}
+  .eyebrow::before{content:"";width:26px;height:1px;background:var(--accent);display:inline-block;}
+  h1{font-size:clamp(30px,5vw,50px);line-height:1.02;margin:0 0 14px;font-weight:680;
+    letter-spacing:-.02em;text-wrap:balance;max-width:16ch;}
+  .lede{font-size:clamp(15px,1.6vw,18px);color:var(--ink-2);max-width:64ch;margin:0 0 18px;}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:6px;}
+  .chip{font-family:var(--mono);font-size:11.5px;letter-spacing:.03em;color:var(--ink-2);
+    background:var(--surface-2);border:1px solid var(--hair);border-radius:999px;padding:5px 11px;}
+  .chip b{color:var(--ink);font-weight:600;}
+
+  /* ---- scenario selector ---- */
+  .scenarios{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 14px;}
+  .scn{font-family:var(--mono);font-size:12.5px;letter-spacing:.01em;cursor:pointer;
+    background:var(--surface);border:1px solid var(--hair);border-radius:8px;padding:8px 13px;
+    color:var(--ink-2);transition:border-color .15s,color .15s,background .15s;}
+  .scn:hover{border-color:var(--accent);color:var(--ink);}
+  .scn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#04222a;font-weight:600;}
+  .scn.sev[aria-pressed="true"]{background:var(--sev-3);border-color:var(--sev-3);color:#fff;}
+
+  /* ---- radar map (committed dark instrument) ---- */
+  .radar{position:relative;border-radius:14px;overflow:hidden;border:1px solid #1b2634;
+    background:radial-gradient(120% 130% at 50% 22%,#0f1a28 0%,#0a111b 55%,#060a10 100%);
+    box-shadow:0 20px 50px -28px rgba(0,0,0,.7);}
+  #map{display:block;width:100%;height:min(58vh,560px);}
+  .scndesc{position:absolute;left:16px;top:14px;max-width:min(52%,440px);pointer-events:none;}
+  .scndesc .lab{font-family:var(--mono);font-size:12px;letter-spacing:.02em;color:#eaf1f8;font-weight:600;}
+  .scndesc .sub{font-size:12.5px;color:#9fb0c4;margin-top:3px;line-height:1.4;}
+  .clock{position:absolute;right:16px;top:12px;font-family:var(--mono);text-align:right;pointer-events:none;}
+  .clock .t{font-size:30px;font-weight:600;color:#eef4fb;letter-spacing:.02em;
+    font-variant-numeric:tabular-nums;}
+  .clock .d{font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:#7f92a8;}
+  .legend{position:absolute;left:16px;bottom:14px;display:flex;flex-wrap:wrap;gap:12px;
+    font-family:var(--mono);font-size:11px;color:#9fb0c4;pointer-events:none;}
+  .legend span{display:inline-flex;align-items:center;gap:6px;}
+  .legend i{width:9px;height:9px;border-radius:50%;display:inline-block;}
+
+  /* ---- transport bar ---- */
+  .transport{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:14px 0 4px;
+    background:var(--surface);border:1px solid var(--hair);border-radius:12px;padding:12px 16px;}
+  .play{width:42px;height:42px;flex:0 0 auto;border-radius:50%;border:1px solid var(--accent);
+    background:var(--accent);color:#04222a;cursor:pointer;display:grid;place-items:center;font-size:15px;}
+  .play:hover{filter:brightness(1.06);}
+  .scrubwrap{flex:1 1 320px;display:flex;align-items:center;gap:10px;min-width:220px;}
+  input[type=range]{width:100%;accent-color:var(--accent);cursor:pointer;height:4px;}
+  .speed{font-family:var(--mono);font-size:12px;color:var(--ink-2);display:flex;gap:4px;align-items:center;}
+  .speed button{font-family:var(--mono);font-size:12px;background:var(--surface-2);color:var(--ink-2);
+    border:1px solid var(--hair);border-radius:6px;padding:3px 8px;cursor:pointer;}
+  .speed button[aria-pressed="true"]{border-color:var(--accent);color:var(--ink);}
+
+  /* ---- live counters ---- */
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:12px 0 4px;}
+  .tile{background:var(--surface);border:1px solid var(--hair);border-radius:12px;padding:13px 15px;}
+  .tile .k{font-family:var(--mono);font-size:10.5px;letter-spacing:.13em;text-transform:uppercase;color:var(--muted);}
+  .tile .v{font-family:var(--mono);font-size:27px;font-weight:600;font-variant-numeric:tabular-nums;
+    margin-top:5px;letter-spacing:.01em;}
+  .tile .u{font-size:11px;color:var(--muted);font-family:var(--mono);}
+
+  /* ---- panels ---- */
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:30px;}
+  .panel{background:var(--surface);border:1px solid var(--hair);border-radius:14px;padding:20px 22px;}
+  .panel.full{grid-column:1/-1;}
+  .panel h2{font-size:16px;margin:0 0 3px;font-weight:640;letter-spacing:-.01em;}
+  .panel .note{font-size:12.5px;color:var(--ink-2);margin:0 0 16px;max-width:70ch;}
+
+  .bars{display:flex;flex-direction:column;gap:7px;}
+  .bar{display:grid;grid-template-columns:56px 1fr auto;align-items:center;gap:10px;
+    font-family:var(--mono);font-size:12px;}
+  .bar .lab{color:var(--ink);font-weight:600;text-align:right;font-size:12px;}
+  .bar .track{position:relative;height:16px;background:var(--surface-2);border-radius:4px;overflow:hidden;}
+  .bar .fill{position:absolute;inset:0 auto 0 0;border-radius:4px;transition:width .5s ease;}
+  .bar .val{color:var(--ink-2);font-variant-numeric:tabular-nums;min-width:60px;text-align:right;}
+  .bar.cxl .lab{color:var(--sev-3);}
+
+  .route{display:grid;grid-template-columns:118px 1fr auto;gap:10px;align-items:center;
+    font-family:var(--mono);font-size:12px;}
+  .route .pair{color:var(--ink);letter-spacing:.02em;}
+  .route .pair .arr{color:var(--muted);}
+  .route .track{position:relative;height:14px;background:var(--surface-2);border-radius:4px;overflow:hidden;}
+  .route .fill{position:absolute;inset:0 auto 0 0;background:var(--accent);border-radius:4px;opacity:.85;}
+  .route .val{color:var(--ink-2);font-variant-numeric:tabular-nums;text-align:right;min-width:64px;}
+
+  svg{display:block;width:100%;height:auto;overflow:visible;}
+  .ax{font-family:var(--mono);font-size:10px;fill:var(--muted);}
+  .axline{stroke:var(--hair);stroke-width:1;}
+  .gridline{stroke:var(--hair-2);stroke-width:1;}
+
+  .histrow{display:flex;align-items:flex-end;gap:8px;height:150px;margin-bottom:8px;}
+  .histbar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px;height:100%;}
+  .histbar .col{width:100%;border-radius:4px 4px 0 0;min-height:2px;transition:height .5s ease;}
+  .histbar .n{font-family:var(--mono);font-size:11px;color:var(--ink-2);font-variant-numeric:tabular-nums;}
+  .histbar .lb{font-family:var(--mono);font-size:9.5px;color:var(--muted);text-align:center;letter-spacing:-.02em;}
+
+  /* ---- model explainer ---- */
+  .model{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:14px;}
+  .mcard{background:var(--surface-2);border:1px solid var(--hair);border-radius:11px;padding:16px 17px;}
+  .mcard .h{font-family:var(--mono);font-size:12px;letter-spacing:.03em;color:var(--accent-ink);
+    font-weight:600;margin-bottom:7px;display:flex;gap:8px;align-items:baseline;}
+  .mcard .h b{color:var(--muted);font-size:11px;}
+  .mcard p{font-size:13px;color:var(--ink-2);margin:0;line-height:1.5;}
+  .prov{font-size:12.5px;color:var(--ink-2);margin-top:18px;line-height:1.6;border-top:1px solid var(--hair);padding-top:16px;}
+  .prov b{color:var(--ink);}
+  footer{margin-top:34px;font-family:var(--mono);font-size:11.5px;color:var(--muted);
+    border-top:1px solid var(--hair);padding-top:16px;letter-spacing:.02em;}
+
+  .tooltip{position:fixed;pointer-events:none;z-index:50;background:var(--ink);color:var(--page);
+    font-family:var(--mono);font-size:11.5px;padding:6px 9px;border-radius:6px;opacity:0;
+    transition:opacity .1s;white-space:nowrap;transform:translate(-50%,-130%);}
+
+  @media (max-width:760px){
+    .grid{grid-template-columns:1fr;} .tiles{grid-template-columns:repeat(2,1fr);}
+    .model{grid-template-columns:1fr;} .scndesc{max-width:70%;}
+  }
+  @media (prefers-reduced-motion:reduce){ *{transition:none!important;} }
+</style>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">System-dynamics model · pure-Python propagation engine</p>
+    <h1>Flight Delay Cascade Simulator</h1>
+    <p class="lede">One delay at one hub, and the whole day unravels. This is not a
+      forecast — it's a mechanistic model of <em>why</em> delays spread: aircraft
+      waiting on aircraft, crews timing out, gates gridlocking. Pick a shock and watch
+      it cascade across the real US network in real time.</p>
+    <div class="chips" id="chips"></div>
+  </header>
+
+  <div class="scenarios" id="scenarios"></div>
+
+  <figure class="radar" style="margin:0;">
+    <canvas id="map"></canvas>
+    <figcaption class="scndesc"><div class="lab" id="scnLab"></div><div class="sub" id="scnSub"></div></figcaption>
+    <div class="clock"><div class="t" id="clock">05:00</div><div class="d">Local ops clock</div></div>
+    <div class="legend">
+      <span><i style="background:var(--sev-0)"></i>on time</span>
+      <span><i style="background:var(--sev-1)"></i>15–45 min</span>
+      <span><i style="background:var(--sev-2)"></i>45–90 min</span>
+      <span><i style="background:var(--sev-3)"></i>90 min+</span>
+      <span><i style="background:var(--sev-x)"></i>✕ cancelled</span>
+    </div>
+  </figure>
+
+  <div class="transport">
+    <button class="play" id="play" aria-label="Play or pause">❚❚</button>
+    <div class="scrubwrap">
+      <input type="range" id="scrub" min="300" max="1440" value="300" step="1" aria-label="Time of day">
+    </div>
+    <div class="speed">speed
+      <button data-sp="60" aria-pressed="false">1×</button>
+      <button data-sp="180" aria-pressed="true">3×</button>
+      <button data-sp="480" aria-pressed="false">8×</button>
+    </div>
+  </div>
+
+  <div class="tiles">
+    <div class="tile"><div class="k">Airborne now</div><div class="v" id="cAir">0</div><div class="u">flights in the air</div></div>
+    <div class="tile"><div class="k">Delayed &gt;15 min</div><div class="v" id="cDly" style="color:var(--sev-2)">0</div><div class="u">departed so far</div></div>
+    <div class="tile"><div class="k">Cancelled</div><div class="v" id="cCxl" style="color:var(--sev-3)">0</div><div class="u">crew timeout / no aircraft</div></div>
+    <div class="tile"><div class="k">Delay accrued</div><div class="v" id="cMin">0</div><div class="u">flight-minutes</div></div>
+  </div>
+
+  <div class="grid">
+    <section class="panel">
+      <h2>Highest-leverage airports</h2>
+      <p class="note">System-wide disruption caused by the <em>same</em> +90 min morning ground
+        stop, injected at each airport in turn. Leverage is defined by the dynamics — what a
+        delay here actually does — not by size alone.</p>
+      <div class="bars" id="leverage"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Recovery curve</h2>
+      <p class="note">Total system delay through the day for the selected scenario. Buffers
+        soak up the shock and the network heals — the playhead tracks the map.</p>
+      <div id="recovery"></div>
+    </section>
+
+    <section class="panel full">
+      <h2>The non-linear signature — how delay compounds at <span id="escHub">ORD</span></h2>
+      <p class="note">Delay does not grow in proportion to the shock. Small shocks are absorbed by
+        schedule buffers; past a threshold the excess propagates and multiplies. Push far enough and
+        crews hit their FAR-117 duty limit — the network stops <em>delaying</em> flights and starts
+        <em>cancelling</em> them. That knee is the cliff.</p>
+      <div id="escalation"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Where the delay lands</h2>
+      <p class="note">Arrival-delay distribution across all <span id="histN">1220</span> flights in
+        the selected scenario.</p>
+      <div class="histrow" id="hist"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Most vulnerable routes</h2>
+      <p class="note">Directed routes carrying the most reactionary delay, aggregated across every
+        hub-seeded scenario — the network's fragile arteries.</p>
+      <div class="bars" id="routes"></div>
+    </section>
+  </div>
+
+  <section class="panel full" style="margin-top:18px;">
+    <h2>How the model works</h2>
+    <p class="note">A flight leg cannot leave until every operational predecessor is satisfied — so a
+      delay is the <em>longest path</em> through a dependency graph of the day's flights. Three real
+      coupling channels create the edges; the non-linearity is inherent.</p>
+    <div class="model">
+      <div class="mcard"><div class="h">Aircraft rotation <b>· tail chain</b></div>
+        <p>A jet flies a string of legs. The next leg can't push back until the aircraft lands and
+          completes minimum turnaround. Late in → late out, minus any schedule buffer.</p></div>
+      <div class="mcard"><div class="h">Crew pairing <b>· crew chain</b></div>
+        <p>Crews fly trips that hop <em>between</em> aircraft at hubs, so crew delay spreads on a
+          different graph than the metal. Exceed the FAR-117 duty limit and the crew times out —
+          the trip cancels.</p></div>
+      <div class="mcard"><div class="h">Gate conflict <b>· gate chain</b></div>
+        <p>Gates are finite. An arriving aircraft can't dock until the previous occupant pushes back,
+          so a stretched turnaround gridlocks the next flight through a shared resource.</p></div>
+    </div>
+    <p class="prov"><b>Data & method.</b> The network is real — <b>70 continental-US airports and
+      their real routes</b> from the public OpenFlights dataset (coordinates, connectivity). The daily
+      <b>schedule is synthesized</b> (deterministic, seeded): fleet rotations, crew pairings and gate
+      occupancy layered on the real topology, because tail-level schedules aren't openly available.
+      The propagation engine is <b>pure Python — no graph libraries</b>: a from-scratch directed graph,
+      Kahn topological sort, and a longest-path relaxation with buffer absorption, enroute recovery,
+      and a crew-duty cancellation fixed point.</p>
+  </section>
+
+  <footer id="foot"></footer>
+</div>
+
+<div class="tooltip" id="tip"></div>
+
+<script>
+"use strict";
+const BUNDLE = /*__DATA__*/{};
+
+/* ---------------- setup ---------------- */
+const M = BUNDLE.meta, APS = BUNDLE.airports, LEGS = BUNDLE.legs, SCN = BUNDLE.scenarios;
+const DAY0 = M.dayStart, DAY1 = M.dayEnd;
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const SEV = () => [cssv('--sev-0'),cssv('--sev-1'),cssv('--sev-2'),cssv('--sev-3'),cssv('--sev-x')];
+function sevIdx(d){ if(d<15)return 0; if(d<45)return 1; if(d<90)return 2; return 3; }
+
+/* chips */
+document.getElementById('chips').innerHTML =
+  `<span class="chip"><b>${M.airports}</b> airports</span>
+   <span class="chip"><b>${M.legs}</b> flight legs</span>
+   <span class="chip"><b>${M.aircraft}</b> aircraft</span>
+   <span class="chip"><b>${M.crews}</b> crews</span>
+   <span class="chip">real network · modeled schedule</span>`;
+document.getElementById('escHub').textContent = M.escalationHub;
+document.getElementById('histN').textContent = M.legs;
+
+/* ---------------- projection ---------------- */
+let W=0,H=0,DPR=1;
+const canvas=document.getElementById('map'), ctx=canvas.getContext('2d');
+const lons=APS.map(a=>a.lon), lats=APS.map(a=>a.lat);
+const lon0=Math.min(...lons),lon1=Math.max(...lons),la0=Math.min(...lats),la1=Math.max(...lats);
+const coslat=Math.cos((la0+la1)/2*Math.PI/180);
+let PX=[],PY=[];
+function project(){
+  const pad=42;
+  const gw=(lon1-lon0)*coslat, gh=(la1-la0);
+  const s=Math.min((W-2*pad)/gw,(H-2*pad)/gh);
+  const ox=(W-gw*s)/2, oy=(H-gh*s)/2;
+  PX=APS.map(a=>ox+(a.lon-lon0)*coslat*s);
+  PY=APS.map(a=>oy+(la1-a.lat)*s);
+}
+function resize(){
+  DPR=Math.min(window.devicePixelRatio||1,2);
+  const r=canvas.getBoundingClientRect(); W=r.width; H=r.height;
+  canvas.width=W*DPR; canvas.height=H*DPR; ctx.setTransform(DPR,0,0,DPR,0,0);
+  project();
+}
+window.addEventListener('resize',resize);
+
+/* distinct routes actually flown (for the faint network layer) */
+const routeSet=new Set(); LEGS.forEach(([o,d])=>routeSet.add(o*1000+d));
+const ROUTES=[...routeSet].map(k=>[Math.floor(k/1000),k%1000]);
+
+/* precompute bezier control point per leg for the arc */
+function arcPoint(o,d,t){
+  const x0=PX[o],y0=PY[o],x1=PX[d],y1=PY[d];
+  const mx=(x0+x1)/2,my=(y0+y1)/2, dx=x1-x0,dy=y1-y0, len=Math.hypot(dx,dy)||1;
+  const bulge=Math.min(len*0.16,46);
+  const cx=mx-dy/len*bulge, cy=my+dx/len*bulge;   // consistent upward bow
+  const u=1-t;
+  return [u*u*x0+2*u*t*cx+t*t*x1, u*u*y0+2*u*t*cy+t*t*y1];
+}
+
+/* ---------------- state ---------------- */
+let curKey=null, S=[], playing=true, simMinPerSec=180, t=DAY0, last=0;
+const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
+if(reduce){ playing=false; simMinPerSec=180; }
+
+function setScenario(key){
+  curKey=key; S=SCN[key].s;
+  document.querySelectorAll('.scn').forEach(b=>b.setAttribute('aria-pressed', b.dataset.k===key));
+  document.getElementById('scnLab').textContent=SCN[key].label;
+  document.getElementById('scnSub').textContent=SCN[key].desc;
+  buildRecovery(key); buildHist(key);
+  t=DAY0; scrub.value=DAY0;
+}
+
+/* ---------------- animation ---------------- */
+const shockAptIdx = k => { const a=SCN[k].shockAirport; return a==null?-1:APS.findIndex(x=>x.iata===a); };
+function frame(ts){
+  if(!last)last=ts; const dt=(ts-last)/1000; last=ts;
+  if(playing){ t+=dt*simMinPerSec; if(t>=DAY1){t=DAY1; playing=false; playBtn.textContent='↺';} scrub.value=t; }
+  draw(); requestAnimationFrame(frame);
+}
+function draw(){
+  const sev=SEV();
+  ctx.clearRect(0,0,W,H);
+  // graticule
+  ctx.strokeStyle='rgba(120,160,205,0.055)'; ctx.lineWidth=1;
+  for(let gl=Math.ceil(lon0/5)*5; gl<=lon1; gl+=5){ const x=PX_at_lon(gl); ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke(); }
+  for(let gt=Math.ceil(la0/5)*5; gt<=la1; gt+=5){ const y=PY_at_lat(gt); ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke(); }
+  // faint route network (straight hairlines keep the map legible)
+  ctx.strokeStyle='rgba(126,152,190,0.09)'; ctx.lineWidth=1;
+  ctx.beginPath();
+  for(const [o,d] of ROUTES){ ctx.moveTo(PX[o],PY[o]); ctx.lineTo(PX[d],PY[d]); }
+  ctx.stroke();
+
+  // airport heat from recently-departed delayed legs (stateless -> scrub-safe)
+  const heat=new Float32Array(APS.length);
+  let air=0,dly=0,cxl=0,mins=0;
+  for(let i=0;i<S.length;i++){
+    const rec=S[i], dep=rec[0], arr=rec[1], del=rec[2], isx=rec[3];
+    const [o,d]=LEGS[i];
+    if(isx){
+      if(t>=dep){ cxl++;
+        if(t-dep<130){                    // flash the cancellation ✕ at its origin airport
+          const x=PX[o],y=PY[o], al=Math.max(0,1-(t-dep)/130), s=5;
+          ctx.globalAlpha=0.45+0.55*al; ctx.strokeStyle=sev[4]; ctx.lineWidth=1.9;
+          ctx.beginPath();ctx.moveTo(x-s,y-s);ctx.lineTo(x+s,y+s);ctx.moveTo(x+s,y-s);ctx.lineTo(x-s,y+s);ctx.stroke();
+          ctx.globalAlpha=1;
+        }
+      }
+      continue;
+    }
+    if(t>=arr) mins+=del;
+    if(dep<=t && t<arr){                       // airborne: draw the comet
+      air++;
+      const p=(t-dep)/(arr-dep);
+      const [x,y]=arcPoint(o,d,p);
+      const si=sevIdx(del), col=sev[si];
+      // trail
+      const tp=Math.max(0,p-0.09), [tx,ty]=arcPoint(o,d,tp);
+      const g=ctx.createLinearGradient(tx,ty,x,y); g.addColorStop(0,'rgba(0,0,0,0)'); g.addColorStop(1,col);
+      ctx.strokeStyle=g; ctx.lineWidth=si>=2?2.2:1.6; ctx.globalAlpha=.9;
+      ctx.beginPath();ctx.moveTo(tx,ty);ctx.lineTo(x,y);ctx.stroke();
+      ctx.globalAlpha=1; ctx.fillStyle=col;
+      ctx.beginPath();ctx.arc(x,y,si>=2?3.1:2.3,0,7);ctx.fill();
+      if(si>=2){ ctx.globalAlpha=.28; ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fill(); ctx.globalAlpha=1; }
+    }
+    if(dep<=t){ if(del>=15) dly++; if(del>=15 && t-dep<75) heat[o]=Math.max(heat[o],del); }
+  }
+
+  // airports
+  for(let i=0;i<APS.length;i++){
+    const r=2+Math.sqrt(APS[i].deg)/3.2;
+    const h=heat[i];
+    if(h>0){ const si=sevIdx(h); ctx.fillStyle=sev[si]; ctx.globalAlpha=.22;
+      ctx.beginPath();ctx.arc(PX[i],PY[i],r+7,0,7);ctx.fill(); ctx.globalAlpha=1;
+      ctx.fillStyle=sev[si]; }
+    else ctx.fillStyle='rgba(150,176,208,0.7)';
+    ctx.beginPath();ctx.arc(PX[i],PY[i],r,0,7);ctx.fill();
+  }
+  // shock origin marker
+  const si=shockAptIdx(curKey);
+  if(si>=0){
+    ctx.strokeStyle=sev[3]; ctx.lineWidth=1.4;
+    const pulse=6+3*Math.sin(t/9);
+    ctx.globalAlpha=.9; ctx.beginPath();ctx.arc(PX[si],PY[si],10+pulse,0,7);ctx.stroke(); ctx.globalAlpha=1;
+    ctx.fillStyle='#eef4fb'; ctx.font='600 11px '+cssv('--mono');
+    ctx.textAlign='center'; ctx.fillText(APS[si].iata, PX[si], PY[si]-15);
+  }
+
+  // clock + counters
+  document.getElementById('clock').textContent=hhmm(t);
+  setNum('cAir',air); setNum('cDly',dly); setNum('cCxl',cxl); setNum('cMin',Math.round(mins));
+  movePlayhead(t);
+}
+function PX_at_lon(lon){ const pad=42,gw=(lon1-lon0)*coslat,gh=(la1-la0),s=Math.min((W-2*pad)/gw,(H-2*pad)/gh),ox=(W-gw*s)/2; return ox+(lon-lon0)*coslat*s; }
+function PY_at_lat(lat){ const pad=42,gw=(lon1-lon0)*coslat,gh=(la1-la0),s=Math.min((W-2*pad)/gw,(H-2*pad)/gh),oy=(H-gh*s)/2; return oy+(la1-lat)*s; }
+function hhmm(m){ m=Math.round(m)%1440; const h=Math.floor(m/60),mm=m%60; return String(h).padStart(2,'0')+':'+String(mm).padStart(2,'0'); }
+function setNum(id,v){ document.getElementById(id).textContent=v.toLocaleString(); }
+
+/* ---------------- controls ---------------- */
+const playBtn=document.getElementById('play'), scrub=document.getElementById('scrub');
+playBtn.textContent = playing?'❚❚':'►';
+playBtn.onclick=()=>{ if(t>=DAY1)t=DAY0; playing=!playing; playBtn.textContent=playing?'❚❚':'►'; };
+scrub.oninput=()=>{ t=+scrub.value; playing=false; playBtn.textContent='►'; };
+document.querySelectorAll('.speed button').forEach(b=>b.onclick=()=>{
+  simMinPerSec=+b.dataset.sp;
+  document.querySelectorAll('.speed button').forEach(x=>x.setAttribute('aria-pressed',x===b));
+});
+
+/* ---------------- scenario buttons ---------------- */
+const scnBox=document.getElementById('scenarios');
+Object.keys(SCN).forEach(k=>{
+  const b=document.createElement('button');
+  b.className='scn'+(k.startsWith('severe')?' sev':''); b.dataset.k=k;
+  b.textContent = k==='baseline'?'Baseline'
+    : k.startsWith('severe')?('⚠ '+SCN[k].shockAirport+' severe')
+    : (SCN[k].shockAirport+' +'+SCN[k].shockMin);
+  b.setAttribute('aria-pressed','false');
+  b.onclick=()=>{ setScenario(k); if(!playing){playing=true;playBtn.textContent='❚❚';} };
+  scnBox.appendChild(b);
+});
+
+/* ---------------- leverage & routes bars ---------------- */
+(function(){
+  const mx=Math.max(...BUNDLE.leverage.map(r=>r.score));
+  document.getElementById('leverage').innerHTML=BUNDLE.leverage.map(r=>{
+    const w=(r.score/mx*100).toFixed(1);
+    const col = r.cancelled>0?'var(--sev-3)':'var(--accent)';
+    return `<div class="bar" data-tip="${r.airport}: ${r.totalDelay.toLocaleString()} delay-min · ${r.delayed} flights delayed${r.cancelled?' · '+r.cancelled+' cancelled':''}">
+      <span class="lab">${r.airport}</span>
+      <span class="track"><span class="fill" style="width:${w}%;background:${col}"></span></span>
+      <span class="val">${Math.round(r.score).toLocaleString()}</span></div>`;
+  }).join('');
+  const rmx=Math.max(...BUNDLE.vulnerable.map(r=>r.delay+300*r.cxl));
+  document.getElementById('routes').innerHTML=BUNDLE.vulnerable.map(r=>{
+    const score=r.delay+300*r.cxl, w=(score/rmx*100).toFixed(1);
+    return `<div class="route" data-tip="${r.o}→${r.d}: ${Math.round(r.delay)} reactionary delay-min over ${r.flights} flights${r.cxl?' · '+r.cxl+' cancelled':''}">
+      <span class="pair">${r.o}<span class="arr"> → </span>${r.d}</span>
+      <span class="track"><span class="fill" style="width:${w}%"></span></span>
+      <span class="val">${Math.round(r.delay)} min</span></div>`;
+  }).join('');
+})();
+
+/* ---------------- recovery curve (svg, playhead-synced) ---------------- */
+let recX=null;
+function buildRecovery(key){
+  const rc=SCN[key].recovery, w=560,h=210, pl=44,pr=14,pt=22,pb=28;
+  const xs=rc.times, ys=rc.delay, ymax=Math.max(60,...ys);
+  const X=v=>pl+(v-DAY0)/(DAY1-DAY0)*(w-pl-pr);
+  const Y=v=>h-pb-(v/ymax)*(h-pt-pb);
+  recX=X;
+  let area=`M ${X(xs[0])} ${Y(0)}`, line='';
+  xs.forEach((x,i)=>{ area+=` L ${X(x).toFixed(1)} ${Y(ys[i]).toFixed(1)}`; line+=(i?'L':'M')+` ${X(x).toFixed(1)} ${Y(ys[i]).toFixed(1)} `; });
+  area+=` L ${X(xs[xs.length-1])} ${Y(0)} Z`;
+  let ticks=''; for(let hh=6;hh<=24;hh+=3){ const x=X(hh*60); ticks+=`<line class="gridline" x1="${x}" y1="${pt}" x2="${x}" y2="${h-pb}"/><text class="ax" x="${x}" y="${h-10}" text-anchor="middle">${String(hh).padStart(2,'0')}:00</text>`; }
+  let yt=''; for(let g=0;g<=2;g++){ const v=ymax*g/2, y=Y(v); yt+=`<line class="gridline" x1="${pl}" y1="${y}" x2="${w-pr}" y2="${y}"/><text class="ax" x="${pl-6}" y="${y+3}" text-anchor="end">${Math.round(v)}</text>`; }
+  const shk=SCN[key].shockMin>0?`<rect x="${X(300)}" y="${pt}" width="${X(540)-X(300)}" height="${h-pt-pb}" fill="var(--sev-3)" opacity="0.08"/>`:'';
+  document.getElementById('recovery').innerHTML=
+    `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="System delay over the day">
+       ${yt}${ticks}${shk}
+       <path d="${area}" fill="var(--accent)" opacity="0.14"/>
+       <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+       <line id="phead" x1="${X(DAY0)}" y1="${pt}" x2="${X(DAY0)}" y2="${h-pb}" stroke="var(--ink-2)" stroke-width="1" stroke-dasharray="3 3"/>
+       <text class="ax" x="${pl}" y="14" fill="var(--muted)">peak ${Math.round(rc.peak).toLocaleString()} delay-min · ${rc.recoveryMin>=870?'delay persists to end of ops day':'recovers +'+Math.round(rc.recoveryMin)+' min after event'}</text>
+     </svg>`;
+}
+function movePlayhead(tt){ const p=document.getElementById('phead'); if(p&&recX){ const x=recX(tt); p.setAttribute('x1',x); p.setAttribute('x2',x);} }
+
+/* ---------------- escalation (two small multiples, shared x) ---------------- */
+(function(){
+  const e=BUNDLE.escalation, w=1080,pl=52,pr=16;
+  const h1=150,h2=96,gap=34, H=h1+h2+gap+28;
+  const xs=e.mins, xmax=Math.max(...xs);
+  const X=v=>pl+v/xmax*(w-pl-pr);
+  const dmax=Math.max(...e.delay)||1, cmax=Math.max(1,...e.cancelled);
+  const topBase=h1, botBase=h1+gap+h2;
+  const Y1=v=>topBase-(v/dmax)*(h1-16);
+  // top: delay area + line
+  let a=`M ${X(xs[0])} ${topBase}`, l='';
+  xs.forEach((x,i)=>{ a+=` L ${X(x).toFixed(1)} ${Y1(e.delay[i]).toFixed(1)}`; l+=(i?'L':'M')+` ${X(x).toFixed(1)} ${Y1(e.delay[i]).toFixed(1)} `; });
+  a+=` L ${X(xs[xs.length-1])} ${topBase} Z`;
+  const ci=e.cancelled.findIndex(c=>c>0);
+  const cliffX=ci>0?X(xs[ci]):null;
+  // bottom: cancellation bars grow up from botBase
+  const bw=(w-pl-pr)/xs.length*0.5;
+  let bars=''; xs.forEach((x,i)=>{ const barH=(e.cancelled[i]/cmax)*(h2-16); const y=botBase-barH;
+     bars+=`<rect x="${(X(x)-bw/2).toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${Math.max(0,barH).toFixed(1)}" fill="var(--sev-3)" rx="2"><title>+${x} min → ${e.cancelled[i]} cancelled</title></rect>`; });
+  let xt=''; xs.forEach(x=>{ xt+=`<text class="ax" x="${X(x)}" y="${botBase+18}" text-anchor="middle">+${x}</text>`; });
+  const kfmt=v=>v>=1000?Math.round(v/1000)+'k':String(Math.round(v));
+  let y1t=''; for(let g=0;g<=2;g++){ const v=dmax*g/2,y=Y1(v); y1t+=`<line class="gridline" x1="${pl}" y1="${y}" x2="${w-pr}" y2="${y}"/><text class="ax" x="${pl-7}" y="${y+3}" text-anchor="end">${kfmt(v)}</text>`; }
+  let cyt=''; { const y=botBase-(cmax/cmax)*(h2-16); cyt=`<text class="ax" x="${pl-7}" y="${y+3}" text-anchor="end">${cmax}</text><line class="gridline" x1="${pl}" y1="${botBase}" x2="${w-pr}" y2="${botBase}"/>`; }
+  const cliffMark=cliffX?`<line x1="${cliffX}" y1="6" x2="${cliffX}" y2="${botBase}" stroke="var(--sev-3)" stroke-width="1" stroke-dasharray="4 3" opacity=".6"/><text class="ax" x="${cliffX+6}" y="16" fill="var(--sev-3)">crew-duty cliff</text>`:'';
+  document.getElementById('escalation').innerHTML=
+    `<svg viewBox="0 0 ${w} ${H}" role="img" aria-label="Escalation of delay and cancellations">
+       ${y1t}${cyt}
+       <path d="${a}" fill="var(--accent)" opacity="0.15"/>
+       <path d="${l}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"/>
+       ${xs.map((x,i)=>`<circle cx="${X(x)}" cy="${Y1(e.delay[i])}" r="3" fill="var(--accent)"><title>+${x} min shock → ${e.delay[i].toLocaleString()} delay-min</title></circle>`).join('')}
+       <text class="ax" x="${pl}" y="12" fill="var(--muted)">total delay-min</text>
+       ${cliffMark}
+       ${bars}
+       <text class="ax" x="${pl}" y="${h1+gap+2}" fill="var(--muted)">flights cancelled</text>
+       ${xt}
+       <text class="ax" x="${w/2}" y="${H-2}" text-anchor="middle" fill="var(--muted)">shock injected at ${M.escalationHub} (minutes)</text>
+     </svg>`;
+})();
+
+/* ---------------- histogram ---------------- */
+function buildHist(key){
+  const hs=SCN[key].hist, mx=Math.max(...hs.counts,1);
+  const colFor=lab=>{ const lo=parseInt(lab); return lo>=90?'var(--sev-3)':lo>=45?'var(--sev-2)':lo>=15?'var(--sev-1)':'var(--sev-0)'; };
+  document.getElementById('hist').innerHTML=hs.labels.map((lab,i)=>{
+    const c=hs.counts[i], hpct=(c/mx*100).toFixed(1);
+    return `<div class="histbar" data-tip="${lab} min: ${c} flights">
+       <span class="n">${c}</span>
+       <span class="col" style="height:${hpct}%;background:${colFor(lab)}"></span>
+       <span class="lb">${lab}</span></div>`;
+  }).join('');
+}
+
+/* ---------------- tooltips ---------------- */
+const tip=document.getElementById('tip');
+document.addEventListener('mousemove',e=>{
+  const el=e.target.closest('[data-tip]');
+  if(el){ tip.textContent=el.dataset.tip; tip.style.opacity=1; tip.style.left=e.clientX+'px'; tip.style.top=e.clientY+'px'; }
+  else tip.style.opacity=0;
+});
+
+/* ---------------- footer ---------------- */
+document.getElementById('foot').textContent=
+  `${M.airports} airports · ${M.legs} legs · ${M.aircraft} aircraft · ${M.crews} crews  —  real OpenFlights topology, deterministic modeled schedule, pure-Python longest-path propagation engine.`;
+
+/* ---------------- go ---------------- */
+resize();
+setScenario(Object.keys(SCN).find(k=>k.startsWith('hub_'))||'baseline');
+requestAnimationFrame(frame);
+</script>
