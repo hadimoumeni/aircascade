@@ -62,7 +62,7 @@ a different graph than the metal — which is exactly what makes real IROPS
 
 ## Data provenance (read this)
 
-The **network is real**: 70 continental-US airports with their real coordinates
+The **network is real**: 70 European airports with their real coordinates
 and the real directed routes between them, from the public
 [OpenFlights](https://openflights.org/data.html) dataset (`data/airports.dat`,
 `data/routes.dat`).
@@ -79,18 +79,19 @@ is the real contribution; the schedule is a credible substrate to run it on.
 ## Example results (default run, seed 7)
 
 ```
-Highest-leverage airports   : ORD, ATL, MSP, IAH, DCA, JFK, LAS, IAD, DTW, BWI …
-Most vulnerable routes      : MSP→TUS, IAH→CHS, MSP→PDX, BNA→DTW, TUS→ORD …
-Recovery after ORD +90 min  : peaks ~200 delay-min, heals ~8 h after the event
-The non-linear signature (shock injected at ORD):
-   +30 min → ~0.3k delay-min        (absorbed)
-   +120    → ~4.4k delay-min        (buffers overwhelmed)
-   +180    → ~14k  delay-min        (compounding)
-   +300    → ~48k  delay-min + 49 cancellations   (crew-duty cliff)
-   +360    → cancellations surge to 152 as the network sheds flights
+Highest-leverage airports   : BRU, DUB, FRA, AMS, GVA, LGW, BCN, MUC, MAD, CDG …
+Most vulnerable routes      : NAP→HAJ, ALC→CPH, MUC→SAW, CDG→FAO, ALC→LBA …
+Recovery after BRU +90 min  : peaks ~234 delay-min, heals ~6 h after the event
+The non-linear signature (shock injected at BRU):
+   +30 min → ~0.2k delay-min                        (absorbed)
+   +120    → ~4.7k delay-min                         (buffers overwhelmed)
+   +180    → ~15k  delay-min                         (compounding)
+   +240    → ~36k  delay-min + first cancellations   (crew-duty cliff begins)
+   +300    → ~52k  delay-min + 52 cancellations
+   +360    → 133 cancellations as crews time out across the network
 ```
 
-The leverage ranking recovers the real US hub structure (ATL/ORD/MSP/IAH/DFW/…)
+The leverage ranking recovers the real European hub structure (BRU/DUB/FRA/AMS/CDG/…)
 from the dynamics alone.
 
 ## Run it
@@ -114,7 +115,7 @@ No dependencies beyond the Python standard library (`pytest` only for tests).
 ## The visualization
 
 `viz/cascade.html` is a single self-contained page: a dark radar "instrument"
-map animating the day's flights across the real US geography, colored by delay
+map animating the day's flights across the real European geography, colored by delay
 severity (on-time → amber → orange → red, with ✕ marks for cancellations), a
 transport bar to play/scrub/scrub time, live counters, and five analysis panels
 (leverage, recovery synced to the playhead, the non-linear escalation cliff,

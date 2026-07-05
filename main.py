@@ -28,7 +28,7 @@ def main() -> None:
     ap.add_argument("--seed", type=int, default=7)
     args = ap.parse_args()
 
-    print("Loading real OpenFlights network (continental US)…")
+    print("Loading real OpenFlights network (Europe)…")
     net = load_network(top_airports=args.airports)
     print("  " + net.summary())
 

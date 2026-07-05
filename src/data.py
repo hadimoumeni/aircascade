@@ -21,10 +21,21 @@ from typing import Dict, List, Optional, Set, Tuple
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
-# Continental-US bounding box -- gives a clean, coherent single-country network
-# and a readable map. (AK/HI/territories are excluded by default.)
-CONUS_LON = (-125.0, -66.5)
-CONUS_LAT = (24.0, 49.5)
+# Europe: a curated set of European countries, trimmed to a continental bounding
+# box so overseas territories (Canaries, Azores, Madeira, French Guiana...) and
+# far outliers (Iceland) don't stretch the map.
+EUROPE_LON = (-11.0, 32.0)
+EUROPE_LAT = (34.0, 62.0)
+
+EUROPE_COUNTRIES = {
+    "United Kingdom", "Ireland", "France", "Germany", "Spain", "Portugal",
+    "Italy", "Netherlands", "Belgium", "Luxembourg", "Switzerland", "Austria",
+    "Denmark", "Norway", "Sweden", "Finland", "Poland", "Czech Republic",
+    "Slovakia", "Hungary", "Romania", "Bulgaria", "Greece", "Croatia",
+    "Slovenia", "Serbia", "Turkey", "Estonia", "Latvia", "Lithuania",
+    "Ukraine", "Bosnia and Herzegovina", "Albania", "Montenegro", "Malta",
+    "Macedonia", "North Macedonia", "Moldova", "Kosovo",
+}
 
 EARTH_RADIUS_KM = 6371.0
 
@@ -89,13 +100,11 @@ def _f(x: str) -> Optional[float]:
 
 
 def load_network(
-    country: str = "United States",
     top_airports: int = 70,
-    conus_only: bool = True,
     data_dir: Path = DATA_DIR,
 ) -> Network:
-    """Build a scoped real network: the `top_airports` busiest airports in
-    `country` (optionally restricted to the continental US box) plus every real
+    """Build a scoped real network: the `top_airports` busiest European airports
+    (European countries, trimmed to a continental bounding box) plus every real
     route between them.
     """
     airports: Dict[str, Airport] = {}
@@ -104,16 +113,16 @@ def load_network(
             if len(row) < 8:
                 continue
             _id, name, city, ctry, iata, _icao, lat, lon = row[:8]
-            if ctry != country:
+            if ctry not in EUROPE_COUNTRIES:
                 continue
             if not iata or iata == "\\N" or len(iata) != 3:
                 continue
             latf, lonf = _f(lat), _f(lon)
             if latf is None or lonf is None:
                 continue
-            if conus_only and not (
-                CONUS_LON[0] <= lonf <= CONUS_LON[1]
-                and CONUS_LAT[0] <= latf <= CONUS_LAT[1]
+            if not (
+                EUROPE_LON[0] <= lonf <= EUROPE_LON[1]
+                and EUROPE_LAT[0] <= latf <= EUROPE_LAT[1]
             ):
                 continue
             tz = _f(row[9]) if len(row) > 9 else None
