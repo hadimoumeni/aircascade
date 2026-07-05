@@ -178,8 +178,8 @@
       <input type="range" id="scrub" min="300" max="1440" value="300" step="1" aria-label="Time of day">
     </div>
     <div class="speed">speed
-      <button data-sp="60" aria-pressed="false">1×</button>
-      <button data-sp="180" aria-pressed="true">3×</button>
+      <button data-sp="60" aria-pressed="true">1×</button>
+      <button data-sp="180" aria-pressed="false">3×</button>
       <button data-sp="480" aria-pressed="false">8×</button>
     </div>
   </div>
@@ -287,7 +287,9 @@ document.getElementById('histN').textContent = M.legs;
 let W=0,H=0,DPR=1;
 const canvas=document.getElementById('map'), ctx=canvas.getContext('2d');
 const lons=APS.map(a=>a.lon), lats=APS.map(a=>a.lat);
-const lon0=Math.min(...lons),lon1=Math.max(...lons),la0=Math.min(...lats),la1=Math.max(...lats);
+const COAST=BUNDLE.coast||[];
+let lon0=Math.min(...lons),lon1=Math.max(...lons),la0=Math.min(...lats),la1=Math.max(...lats);
+{const mx=(lon1-lon0)*0.05,my=(la1-la0)*0.08;lon0-=mx;lon1+=mx;la0-=my;la1+=my;}  // margin for the coastline
 const coslat=Math.cos((la0+la1)/2*Math.PI/180);
 let PX=[],PY=[];
 function project(){
@@ -321,9 +323,9 @@ function arcPoint(o,d,t){
 }
 
 /* ---------------- state ---------------- */
-let curKey=null, S=[], playing=true, simMinPerSec=180, t=DAY0, last=0;
+let curKey=null, S=[], playing=true, simMinPerSec=60, t=DAY0, last=0;
 const reduce=matchMedia('(prefers-reduced-motion:reduce)').matches;
-if(reduce){ playing=false; simMinPerSec=180; }
+if(reduce){ playing=false; simMinPerSec=60; }
 
 function setScenario(key){
   curKey=key; S=SCN[key].s;
@@ -348,6 +350,13 @@ function draw(){
   ctx.strokeStyle='rgba(120,160,205,0.055)'; ctx.lineWidth=1;
   for(let gl=Math.ceil(lon0/5)*5; gl<=lon1; gl+=5){ const x=PX_at_lon(gl); ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke(); }
   for(let gt=Math.ceil(la0/5)*5; gt<=la1; gt+=5){ const y=PY_at_lat(gt); ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke(); }
+  // Europe coastline outline (behind the network, same projection so it lines up)
+  ctx.strokeStyle='rgba(124,152,192,0.22)'; ctx.lineWidth=1;
+  for(const line of COAST){
+    ctx.beginPath();
+    for(let i=0;i<line.length;i++){ const x=PX_at_lon(line[i][0]), y=PY_at_lat(line[i][1]); if(i)ctx.lineTo(x,y); else ctx.moveTo(x,y); }
+    ctx.stroke();
+  }
   // faint route network (straight hairlines keep the map legible)
   ctx.strokeStyle='rgba(126,152,190,0.09)'; ctx.lineWidth=1;
   ctx.beginPath();

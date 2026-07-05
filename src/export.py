@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from typing import Dict, List
 
-from .data import Network
+from .data import Network, DATA_DIR
 from .schedule import Schedule
 from .engine import propagate, inject_airport_shock
 from . import analysis
@@ -101,6 +101,9 @@ def build_bundle(
 
     vuln = analysis.vulnerable_routes(sched)[:12]
 
+    coast_path = DATA_DIR / "europe_coast.json"
+    coast = json.loads(coast_path.read_text()) if coast_path.exists() else []
+
     return dict(
         meta=dict(
             airports=len(airports), legs=len(legs),
@@ -122,6 +125,7 @@ def build_bundle(
             for r in vuln
         ],
         escalation=escalation,
+        coast=coast,
     )
 
 
